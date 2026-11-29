@@ -44,6 +44,19 @@ EnvLoader.LoadRepoRootEnv();
 
 Copy `providers.json.template` at the repository root to `providers.json` (gitignored) and set `"active"` to `"azure"`, `"openrouter"`, or `"cloudflare"`.
 
+| Provider | Field | Description |
+|---|---|---|
+| `azure` | `endpoint` | Base URL of the Azure OpenAI / Foundry resource |
+| `azure` | `deployment` | Chat completions deployment name |
+| `azure` | `embeddingDeployment` | Embedding deployment name (Ch06 only) |
+| `azure` | `projectEndpoint` | Azure AI Foundry Project endpoint (Foundry samples only) |
+| `azure` | `modelDeploymentName` | Deployed model name within the Foundry project (Foundry samples only) |
+| `openrouter` | `apiKey` | OpenRouter API key (`https://openrouter.ai/keys`) |
+| `openrouter` | `model` | OpenRouter model slug (e.g. `openai/gpt-4o`) |
+| `cloudflare` | `accountId` | Cloudflare account ID |
+| `cloudflare` | `apiKey` | Cloudflare Workers AI API token |
+| `cloudflare` | `model` | Cloudflare Workers AI model ID (e.g. `@cf/meta/llama-3.3-70b-instruct-fp8-fast`) |
+
 Legacy environment variables (deprecated, fallback for Azure only):
 
 | Variable Name | Required By | Description |

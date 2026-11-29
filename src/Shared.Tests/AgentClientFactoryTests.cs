@@ -48,8 +48,9 @@ public class AgentClientFactoryTests
             string json = """{"active":"azure","providers":{}}""";
             ProvidersFile config = ProviderLoader.LoadFromJson(json);
 
-            Assert.ThrowsException<InvalidOperationException>(
+            InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
                 () => AgentClientFactory.CreateChatClientFromConfig(config));
+            StringAssert.Contains(ex.Message, "providers.json");
         }
         finally
         {
@@ -108,5 +109,80 @@ public class AgentClientFactoryTests
         ProvidersFile config = ProviderLoader.LoadFromJson(json);
         string deployment = AgentClientFactory.GetAzureDeploymentNameFromConfig(config);
         Assert.AreEqual("gpt-4o", deployment);
+    }
+
+    [TestMethod]
+    public void CreateChatClient_OpenRouterEmptyApiKey_ThrowsInvalidOperationException()
+    {
+        string json = """{"active":"openrouter","providers":{"openrouter":{"apiKey":"   ","model":"openai/gpt-4o"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
+            () => AgentClientFactory.CreateChatClientFromConfig(config));
+        StringAssert.Contains(ex.Message, "apiKey");
+        StringAssert.Contains(ex.Message, "openrouter");
+    }
+
+    [TestMethod]
+    public void CreateChatClient_CloudflareMissingAccountId_ThrowsInvalidOperationException()
+    {
+        string json = """{"active":"cloudflare","providers":{"cloudflare":{"accountId":"","apiKey":"tok","model":"@cf/meta/llama-3.3-70b-instruct-fp8-fast"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
+            () => AgentClientFactory.CreateChatClientFromConfig(config));
+        StringAssert.Contains(ex.Message, "accountId");
+        StringAssert.Contains(ex.Message, "cloudflare");
+    }
+
+    [TestMethod]
+    public void CreateFoundryProjectClient_WhitespaceFoundryProjectEndpoint_FallsBackToAzureAiProjectEndpoint()
+    {
+        string? prevFoundry = Environment.GetEnvironmentVariable("FOUNDRY_PROJECT_ENDPOINT");
+        string? prevAzure = Environment.GetEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT");
+        try
+        {
+            Environment.SetEnvironmentVariable("FOUNDRY_PROJECT_ENDPOINT", "   ");
+            Environment.SetEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT", "https://fallback.services.ai.azure.com/api/projects/p");
+            string json = """{"active":"azure","providers":{"azure":{}}}""";
+            ProvidersFile config = ProviderLoader.LoadFromJson(json);
+            AIProjectClient client = AgentClientFactory.CreateFoundryProjectClientFromConfig(config);
+            Assert.IsNotNull(client);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FOUNDRY_PROJECT_ENDPOINT", prevFoundry);
+            Environment.SetEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT", prevAzure);
+        }
+    }
+
+    [TestMethod]
+    public void GetAzureDeploymentName_WhitespaceFoundryModel_FallsBackToAzureAiModelDeploymentName()
+    {
+        string? prevFoundry = Environment.GetEnvironmentVariable("FOUNDRY_MODEL");
+        string? prevAzure = Environment.GetEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME");
+        try
+        {
+            Environment.SetEnvironmentVariable("FOUNDRY_MODEL", "   ");
+            Environment.SetEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME", "fallback-model");
+            string json = """{"active":"azure","providers":{"azure":{}}}""";
+            ProvidersFile config = ProviderLoader.LoadFromJson(json);
+            string deployment = AgentClientFactory.GetAzureDeploymentNameFromConfig(config);
+            Assert.AreEqual("fallback-model", deployment);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FOUNDRY_MODEL", prevFoundry);
+            Environment.SetEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME", prevAzure);
+        }
+    }
+
+    [TestMethod]
+    public void GetAzureDeploymentName_NonAzureProvider_ThrowsInvalidOperationException()
+    {
+        string json = """{"active":"openrouter","providers":{"openrouter":{"apiKey":"sk","model":"openai/gpt-4o"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
+            () => AgentClientFactory.GetAzureDeploymentNameFromConfig(config));
+        StringAssert.Contains(ex.Message, "openrouter");
+        StringAssert.Contains(ex.Message, "providers.json");
     }
 }
