@@ -12,12 +12,30 @@ public static class ProviderLoader
     private static readonly Lazy<ProvidersFile> CachedConfig = new(() =>
     {
         string path = Path.Combine(FindRepoRoot(), "providers.json");
-        return LoadFromPath(path);
+        return LoadFromPathOrFallback(path);
     });
 
     internal static readonly string[] KnownProviders = ["azure", "openrouter", "cloudflare"];
 
     public static ProvidersFile Load() => CachedConfig.Value;
+
+    internal static ProvidersFile LoadFromPathOrFallback(string path)
+    {
+        if (!File.Exists(path) && HasLegacyAzureEnvironmentVariables())
+        {
+            Console.Error.WriteLine("WARN: providers.json not found; falling back to deprecated Azure environment variables. Copy providers.json.template to providers.json.");
+            return new ProvidersFile("azure", new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase));
+        }
+
+        return LoadFromPath(path);
+    }
+
+    private static bool HasLegacyAzureEnvironmentVariables()
+    {
+        return !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AZURE_OPENAI_ENDPOINT"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT"))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FOUNDRY_PROJECT_ENDPOINT"));
+    }
 
     internal static ProvidersFile LoadFromPath(string path)
     {

@@ -28,4 +28,20 @@ public class ProviderLoaderTests
         Assert.ThrowsException<NotSupportedException>(
             () => ProviderLoader.LoadFromJson(json));
     }
+
+    [TestMethod]
+    public void LoadOrFallback_MissingFileWithAzureEnvVar_ReturnsAzureConfig()
+    {
+        string? prev = Environment.GetEnvironmentVariable("AZURE_OPENAI_ENDPOINT");
+        try
+        {
+            Environment.SetEnvironmentVariable("AZURE_OPENAI_ENDPOINT", "https://fallback.openai.azure.com");
+            ProvidersFile result = ProviderLoader.LoadFromPathOrFallback("nonexistent_path.json");
+            Assert.AreEqual("azure", result.Active);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("AZURE_OPENAI_ENDPOINT", prev);
+        }
+    }
 }
