@@ -1,23 +1,91 @@
+using System.ClientModel;
+using System.Text.Json;
 using Azure.AI.OpenAI;
 using Azure.AI.Projects;
 using Azure.Identity;
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Foundry;
 using Microsoft.Extensions.AI;
+using OpenAI;
 
 namespace MasteringAgentFramework.Shared;
 
 public static class AgentClientFactory
 {
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     public static IChatClient CreateChatClient()
     {
-        string endpoint = NormalizeAzureOpenAIEndpoint(GetRequiredEnvironmentVariable("AZURE_OPENAI_ENDPOINT"));
-        string deployment = GetRequiredEnvironmentVariable("AZURE_OPENAI_DEPLOYMENT");
+        return CreateChatClientFromConfig(ProviderLoader.Load());
+    }
 
+    internal static IChatClient CreateChatClientFromConfig(ProvidersFile config)
+    {
+        if (config.Active.Equals("azure", StringComparison.OrdinalIgnoreCase))
+        {
+            return CreateAzureChatClient(config);
+        }
+
+        if (config.Active.Equals("openrouter", StringComparison.OrdinalIgnoreCase))
+        {
+            OpenRouterProviderConfig orConfig = GetRequiredProviderConfig<OpenRouterProviderConfig>(config, "openrouter");
+            OpenAIClient client = new(
+                new ApiKeyCredential(orConfig.ApiKey),
+                new OpenAIClientOptions { Endpoint = new Uri("https://openrouter.ai/api/v1") });
+            return client.GetChatClient(orConfig.Model).AsIChatClient();
+        }
+
+        if (config.Active.Equals("cloudflare", StringComparison.OrdinalIgnoreCase))
+        {
+            CloudflareProviderConfig cfConfig = GetRequiredProviderConfig<CloudflareProviderConfig>(config, "cloudflare");
+            string baseUrl = $"https://api.cloudflare.com/client/v4/accounts/{cfConfig.AccountId}/ai/v1";
+            OpenAIClient client = new(
+                new ApiKeyCredential(cfConfig.ApiKey),
+                new OpenAIClientOptions { Endpoint = new Uri(baseUrl) });
+            return client.GetChatClient(cfConfig.Model).AsIChatClient();
+        }
+
+        throw new NotSupportedException(
+            $"Unknown provider '{config.Active}'. Valid values: azure, openrouter, cloudflare.");
+    }
+
+    private static IChatClient CreateAzureChatClient(ProvidersFile config)
+    {
+        AzureProviderConfig? azureConfig = TryGetProviderConfig<AzureProviderConfig>(config, "azure");
+        string? rawEndpoint = azureConfig?.Endpoint;
+        string? deployment = azureConfig?.Deployment;
+
+        if (string.IsNullOrWhiteSpace(rawEndpoint) || string.IsNullOrWhiteSpace(deployment))
+        {
+            Console.Error.WriteLine("WARN: Reading Azure config from deprecated env vars. Add an 'azure' block to providers.json.");
+            rawEndpoint = string.IsNullOrWhiteSpace(rawEndpoint) ? GetRequiredEnvironmentVariable("AZURE_OPENAI_ENDPOINT") : rawEndpoint;
+            deployment = string.IsNullOrWhiteSpace(deployment) ? GetRequiredEnvironmentVariable("AZURE_OPENAI_DEPLOYMENT") : deployment;
+        }
+
+        string endpoint = NormalizeAzureOpenAIEndpoint(rawEndpoint);
         AzureCliCredential credential = new();
         AzureOpenAIClientOptions options = new(AzureOpenAIClientOptions.ServiceVersion.V2024_10_21);
         AzureOpenAIClient azureClient = new(new Uri(endpoint), credential, options);
         return azureClient.GetChatClient(deployment).AsIChatClient();
+    }
+
+    private static T? TryGetProviderConfig<T>(ProvidersFile config, string key) where T : class
+    {
+        if (!config.Providers.TryGetValue(key, out JsonElement element))
+        {
+            return null;
+        }
+
+        return element.Deserialize<T>(SerializerOptions);
+    }
+
+    private static T GetRequiredProviderConfig<T>(ProvidersFile config, string key) where T : class
+    {
+        return TryGetProviderConfig<T>(config, key)
+            ?? throw new InvalidOperationException($"Missing '{key}' configuration block in providers.json.");
     }
 
     public static AIAgent CreateFoundryProjectAgent(string instructions, string name)
