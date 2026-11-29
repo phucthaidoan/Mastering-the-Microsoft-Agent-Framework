@@ -1,0 +1,21 @@
+{
+  "active": "azure",
+  "providers": {
+    "azure": {
+      "endpoint": "https://<resource-name>.openai.azure.com",
+      "deployment": "gpt-4o",
+      "embeddingDeployment": "text-embedding-3-small",
+      "projectEndpoint": "https://<hub>.services.ai.azure.com/api/projects/<project>",
+      "modelDeploymentName": "gpt-4o"
+    },
+    "openrouter": {
+      "apiKey": "sk-or-...",
+      "model": "openai/gpt-4o"
+    },
+    "cloudflare": {
+      "accountId": "<cloudflare-account-id>",
+      "apiKey": "<cloudflare-api-token>",
+      "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    }
+  }
+}
