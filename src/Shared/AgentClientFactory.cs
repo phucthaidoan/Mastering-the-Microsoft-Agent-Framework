@@ -88,12 +88,46 @@ public static class AgentClientFactory
             ?? throw new InvalidOperationException($"Missing '{key}' configuration block in providers.json.");
     }
 
+    public static AIProjectClient CreateFoundryProjectClient()
+    {
+        return CreateFoundryProjectClientFromConfig(ProviderLoader.Load());
+    }
+
+    internal static AIProjectClient CreateFoundryProjectClientFromConfig(ProvidersFile config)
+    {
+        if (!config.Active.Equals("azure", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Provider '{config.Active}' does not support Azure AI Foundry agents. Set active to \"azure\" in providers.json to run this sample.");
+        }
+
+        AzureProviderConfig? azureConfig = TryGetProviderConfig<AzureProviderConfig>(config, "azure");
+        string? projectEndpoint = azureConfig?.ProjectEndpoint;
+
+        if (string.IsNullOrWhiteSpace(projectEndpoint))
+        {
+            Console.Error.WriteLine("WARN: Reading Azure AI Project endpoint from deprecated env vars. Add 'projectEndpoint' to the 'azure' block in providers.json.");
+            projectEndpoint = Environment.GetEnvironmentVariable("FOUNDRY_PROJECT_ENDPOINT")
+                ?? GetRequiredEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT");
+        }
+
+        return new AIProjectClient(new Uri(projectEndpoint), new AzureCliCredential());
+    }
+
     public static AIAgent CreateFoundryProjectAgent(string instructions, string name)
     {
-        string projectEndpoint = GetRequiredEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT");
-        string deploymentName = GetRequiredEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME");
+        ProvidersFile config = ProviderLoader.Load();
+        AIProjectClient projectClient = CreateFoundryProjectClientFromConfig(config);
+        AzureProviderConfig? azureConfig = TryGetProviderConfig<AzureProviderConfig>(config, "azure");
+        string? deploymentName = azureConfig?.ModelDeploymentName;
 
-        AIAgent agent = new AIProjectClient(new Uri(projectEndpoint), new AzureCliCredential())
+        if (string.IsNullOrWhiteSpace(deploymentName))
+        {
+            Console.Error.WriteLine("WARN: Reading Azure AI model deployment name from deprecated env vars. Add 'modelDeploymentName' to the 'azure' block in providers.json.");
+            deploymentName = GetRequiredEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME");
+        }
+
+        AIAgent agent = projectClient
             .AsAIAgent(model: deploymentName, instructions: instructions, name: name);
 
         return agent;

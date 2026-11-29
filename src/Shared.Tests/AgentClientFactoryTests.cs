@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Azure.AI.Projects;
 using MasteringAgentFramework.Shared;
 using Microsoft.Extensions.AI;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -78,5 +79,25 @@ public class AgentClientFactoryTests
             Environment.SetEnvironmentVariable("AZURE_OPENAI_ENDPOINT", prevEndpoint);
             Environment.SetEnvironmentVariable("AZURE_OPENAI_DEPLOYMENT", prevDeployment);
         }
+    }
+
+    [TestMethod]
+    public void CreateFoundryProjectClient_NonAzureProvider_Throws()
+    {
+        string json = """{"active":"openrouter","providers":{"openrouter":{"apiKey":"sk","model":"openai/gpt-4o"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
+            () => AgentClientFactory.CreateFoundryProjectClientFromConfig(config));
+        StringAssert.Contains(ex.Message, "openrouter");
+        StringAssert.Contains(ex.Message, "providers.json");
+    }
+
+    [TestMethod]
+    public void CreateFoundryProjectClient_AzureProvider_ReturnsClient()
+    {
+        string json = """{"active":"azure","providers":{"azure":{"endpoint":"https://res.openai.azure.com","deployment":"gpt-4o","projectEndpoint":"https://hub.services.ai.azure.com/api/projects/proj","modelDeploymentName":"gpt-4o"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        AIProjectClient client = AgentClientFactory.CreateFoundryProjectClientFromConfig(config);
+        Assert.IsNotNull(client);
     }
 }
