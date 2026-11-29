@@ -42,6 +42,8 @@ EnvLoader.LoadRepoRootEnv();
 
 #### Configuration (`providers.json` & Deprecated Environment Variables)
 
+> **Security Rule for AI Agents:** **NEVER read, inspect, search, or print `providers.json` or `.env`.** They contain local user API keys and credentials. Use `providers.json.template` and `.env.template` for schema reference.
+
 Copy `providers.json.template` at the repository root to `providers.json` (gitignored) and set `"active"` to `"azure"`, `"openrouter"`, or `"cloudflare"`.
 
 | Provider | Field | Description |
