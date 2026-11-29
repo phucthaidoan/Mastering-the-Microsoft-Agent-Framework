@@ -100,4 +100,13 @@ public class AgentClientFactoryTests
         AIProjectClient client = AgentClientFactory.CreateFoundryProjectClientFromConfig(config);
         Assert.IsNotNull(client);
     }
+
+    [TestMethod]
+    public void GetAzureDeploymentName_PrefersModelDeploymentNameOverDeployment()
+    {
+        string json = """{"active":"azure","providers":{"azure":{"endpoint":"https://res.openai.azure.com","deployment":"gpt-4o-mini","modelDeploymentName":"gpt-4o"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        string deployment = AgentClientFactory.GetAzureDeploymentNameFromConfig(config);
+        Assert.AreEqual("gpt-4o", deployment);
+    }
 }

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Azure.AI.Projects;
-using Azure.Identity;
 using MasteringAgentFramework.Shared;
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
@@ -10,14 +9,8 @@ using Microsoft.Extensions.AI;
 
 EnvLoader.LoadRepoRootEnv();
 
-var endpoint = Environment.GetEnvironmentVariable("FOUNDRY_PROJECT_ENDPOINT")
-    ?? Environment.GetEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT")
-    ?? throw new InvalidOperationException("FOUNDRY_PROJECT_ENDPOINT or AZURE_AI_PROJECT_ENDPOINT is not set.");
-var deploymentName = Environment.GetEnvironmentVariable("FOUNDRY_MODEL")
-    ?? Environment.GetEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME")
-    ?? "gpt-5.4";
-
-AIProjectClient aiProjectClient = new(new Uri(endpoint), new AzureCliCredential());
+AIProjectClient aiProjectClient = AgentClientFactory.CreateFoundryProjectClient();
+string deploymentName = AgentClientFactory.GetAzureDeploymentName();
 
 ChatClientAgent historyTutor = aiProjectClient.AsAIAgent(
     model: deploymentName,

@@ -133,6 +133,28 @@ public static class AgentClientFactory
         return agent;
     }
 
+    public static string GetAzureDeploymentName()
+    {
+        return GetAzureDeploymentNameFromConfig(ProviderLoader.Load());
+    }
+
+    internal static string GetAzureDeploymentNameFromConfig(ProvidersFile config)
+    {
+        AzureProviderConfig? azureConfig = TryGetProviderConfig<AzureProviderConfig>(config, "azure");
+        string? deploymentName = !string.IsNullOrWhiteSpace(azureConfig?.ModelDeploymentName)
+            ? azureConfig.ModelDeploymentName
+            : azureConfig?.Deployment;
+
+        if (string.IsNullOrWhiteSpace(deploymentName))
+        {
+            Console.Error.WriteLine("WARN: Reading Azure deployment name from deprecated env vars. Add 'modelDeploymentName' or 'deployment' to the 'azure' block in providers.json.");
+            deploymentName = Environment.GetEnvironmentVariable("FOUNDRY_MODEL")
+                ?? GetRequiredEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME");
+        }
+
+        return deploymentName;
+    }
+
     private static string NormalizeAzureOpenAIEndpoint(string endpoint)
     {
         // Portal pages show several endpoint forms; the SDK appends its own path, so longer forms can produce invalid URLs and 404s.
