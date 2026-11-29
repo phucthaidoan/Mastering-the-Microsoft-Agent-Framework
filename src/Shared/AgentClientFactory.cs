@@ -24,12 +24,13 @@ public static class AgentClientFactory
 
     internal static IChatClient CreateChatClientFromConfig(ProvidersFile config)
     {
+        IChatClient inner;
+
         if (config.Active.Equals("azure", StringComparison.OrdinalIgnoreCase))
         {
-            return CreateAzureChatClient(config);
+            inner = CreateAzureChatClient(config);
         }
-
-        if (config.Active.Equals("openrouter", StringComparison.OrdinalIgnoreCase))
+        else if (config.Active.Equals("openrouter", StringComparison.OrdinalIgnoreCase))
         {
             OpenRouterProviderConfig orConfig = GetRequiredProviderConfig<OpenRouterProviderConfig>(config, "openrouter");
             string apiKey = RequireNonEmpty(orConfig.ApiKey, "apiKey", "openrouter");
@@ -37,10 +38,9 @@ public static class AgentClientFactory
             OpenAIClient client = new(
                 new ApiKeyCredential(apiKey),
                 new OpenAIClientOptions { Endpoint = new Uri("https://openrouter.ai/api/v1") });
-            return client.GetChatClient(model).AsIChatClient();
+            inner = client.GetChatClient(model).AsIChatClient();
         }
-
-        if (config.Active.Equals("cloudflare", StringComparison.OrdinalIgnoreCase))
+        else if (config.Active.Equals("cloudflare", StringComparison.OrdinalIgnoreCase))
         {
             CloudflareProviderConfig cfConfig = GetRequiredProviderConfig<CloudflareProviderConfig>(config, "cloudflare");
             string accountId = RequireNonEmpty(cfConfig.AccountId, "accountId", "cloudflare");
@@ -50,11 +50,15 @@ public static class AgentClientFactory
             OpenAIClient client = new(
                 new ApiKeyCredential(apiKey),
                 new OpenAIClientOptions { Endpoint = new Uri(baseUrl) });
-            return client.GetChatClient(model).AsIChatClient();
+            inner = client.GetChatClient(model).AsIChatClient();
+        }
+        else
+        {
+            throw new NotSupportedException(
+                $"Unknown provider '{config.Active}'. Valid values: azure, openrouter, cloudflare.");
         }
 
-        throw new NotSupportedException(
-            $"Unknown provider '{config.Active}'. Valid values: azure, openrouter, cloudflare.");
+        return new RateLimitRetryingChatClient(inner);
     }
 
     private static IChatClient CreateAzureChatClient(ProvidersFile config)
@@ -75,9 +79,10 @@ public static class AgentClientFactory
         }
 
         string endpoint = NormalizeAzureOpenAIEndpoint(rawEndpoint);
+        Uri endpointUri = ParseEndpointUri(endpoint, "providers.azure.endpoint");
         AzureCliCredential credential = new();
         AzureOpenAIClientOptions options = new(AzureOpenAIClientOptions.ServiceVersion.V2024_10_21);
-        AzureOpenAIClient azureClient = new(new Uri(endpoint), credential, options);
+        AzureOpenAIClient azureClient = new(endpointUri, credential, options);
         return azureClient.GetChatClient(deployment).AsIChatClient();
     }
 
@@ -118,7 +123,8 @@ public static class AgentClientFactory
                 "AZURE_AI_PROJECT_ENDPOINT");
         }
 
-        return new AIProjectClient(new Uri(projectEndpoint), new AzureCliCredential());
+        Uri projectEndpointUri = ParseEndpointUri(projectEndpoint, "providers.azure.projectEndpoint");
+        return new AIProjectClient(projectEndpointUri, new AzureCliCredential());
     }
 
     public static AIAgent CreateFoundryProjectAgent(string instructions, string name)
@@ -220,6 +226,21 @@ public static class AgentClientFactory
 
             normalized = normalized[..^matchedSuffix.Length].TrimEnd('/');
         }
+    }
+
+    private static Uri ParseEndpointUri(string value, string jsonPath)
+    {
+        if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri? uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+            || string.IsNullOrWhiteSpace(uri.Host)
+            || value.Contains('<')
+            || value.Contains('>'))
+        {
+            throw new InvalidOperationException(
+                $"Invalid URI for '{jsonPath}' in providers.json (or its legacy environment variable). Ensure it is a valid https:// URL and replace any template placeholders.");
+        }
+
+        return uri;
     }
 
     private static string GetRequiredLegacyEnvironmentVariable(string jsonPath, params string[] names)

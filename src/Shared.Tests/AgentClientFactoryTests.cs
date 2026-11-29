@@ -16,6 +16,7 @@ public class AgentClientFactoryTests
         ProvidersFile config = ProviderLoader.LoadFromJson(json);
         IChatClient client = AgentClientFactory.CreateChatClientFromConfig(config);
         Assert.IsNotNull(client);
+        Assert.IsInstanceOfType<RateLimitRetryingChatClient>(client);
     }
 
     [TestMethod]
@@ -25,6 +26,7 @@ public class AgentClientFactoryTests
         ProvidersFile config = ProviderLoader.LoadFromJson(json);
         IChatClient client = AgentClientFactory.CreateChatClientFromConfig(config);
         Assert.IsNotNull(client);
+        Assert.IsInstanceOfType<RateLimitRetryingChatClient>(client);
     }
 
     [TestMethod]
@@ -183,6 +185,28 @@ public class AgentClientFactoryTests
         InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
             () => AgentClientFactory.GetAzureDeploymentNameFromConfig(config));
         StringAssert.Contains(ex.Message, "openrouter");
+        StringAssert.Contains(ex.Message, "providers.json");
+    }
+
+    [TestMethod]
+    public void CreateChatClient_AzurePlaceholderOrInvalidEndpoint_ThrowsInvalidOperationException()
+    {
+        string json = """{"active":"azure","providers":{"azure":{"endpoint":"https://<resource-name>.openai.azure.com","deployment":"gpt-4o"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
+            () => AgentClientFactory.CreateChatClientFromConfig(config));
+        StringAssert.Contains(ex.Message, "providers.azure.endpoint");
+        StringAssert.Contains(ex.Message, "providers.json");
+    }
+
+    [TestMethod]
+    public void CreateFoundryProjectClient_InvalidProjectEndpoint_ThrowsInvalidOperationException()
+    {
+        string json = """{"active":"azure","providers":{"azure":{"projectEndpoint":"https://<hub>.services.ai.azure.com/api/projects/<project>"}}}""";
+        ProvidersFile config = ProviderLoader.LoadFromJson(json);
+        InvalidOperationException ex = Assert.ThrowsException<InvalidOperationException>(
+            () => AgentClientFactory.CreateFoundryProjectClientFromConfig(config));
+        StringAssert.Contains(ex.Message, "providers.azure.projectEndpoint");
         StringAssert.Contains(ex.Message, "providers.json");
     }
 }
