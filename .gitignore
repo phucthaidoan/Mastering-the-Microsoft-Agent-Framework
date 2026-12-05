@@ -12,3 +12,4 @@ TestResults/
 .env
 .env.*
 !.env.template
+providers.json

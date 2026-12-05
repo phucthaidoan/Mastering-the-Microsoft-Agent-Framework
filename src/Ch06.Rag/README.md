@@ -9,6 +9,8 @@ You also need an embedding deployment in the repo-root `.env`:
 
     AZURE_OPENAI_EMBEDDING_DEPLOYMENT=text-embedding-3-small
 
+> **Note:** Ch06 uses an Azure OpenAI embedding model directly via `.env` (`AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_EMBEDDING_DEPLOYMENT`) and requires `active: "azure"` in `providers.json` regardless of your general provider preference.
+
 Listing guide:
 
 - Listing 6-3: `HelpdeskDocument`, the vector-searchable document model.

@@ -6,8 +6,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Azure.AI.Projects;
-using Azure.Core;
-using Azure.Identity;
 using MasteringAgentFramework.Shared;
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
@@ -56,19 +54,8 @@ public static class Program
         Console.WriteLine($"Writer and Critic will iterate up to {MaxIterations} times until approval.\n");
 
         // Set up the Microsoft Foundry / Azure AI Projects client
-        string endpoint = Environment.GetEnvironmentVariable("FOUNDRY_PROJECT_ENDPOINT")
-            ?? Environment.GetEnvironmentVariable("AZURE_AI_PROJECT_ENDPOINT")
-            ?? throw new InvalidOperationException("FOUNDRY_PROJECT_ENDPOINT or AZURE_AI_PROJECT_ENDPOINT is not set.");
-
-        string deploymentName = Environment.GetEnvironmentVariable("FOUNDRY_MODEL")
-            ?? Environment.GetEnvironmentVariable("AZURE_AI_MODEL_DEPLOYMENT_NAME")
-            ?? "gpt-5.4";
-
-        TokenCredential credential = new ChainedTokenCredential(
-            new AzureCliCredential(),
-            new DefaultAzureCredential());
-
-        AIProjectClient aiProjectClient = new(new Uri(endpoint), credential);
+        AIProjectClient aiProjectClient = AgentClientFactory.CreateFoundryProjectClient();
+        string deploymentName = AgentClientFactory.GetAzureDeploymentName();
 
         // Create executors for content creation and review
         WriterExecutor writer = new(aiProjectClient, deploymentName);

@@ -29,20 +29,44 @@ EnvLoader.LoadRepoRootEnv();
 ### 2. `AgentClientFactory` (`AgentClientFactory.cs`)
 
 - **Role**: Central factory for creating pre-configured AI clients and agents.
-- **Authentication Model**: Exclusively keyless using `AzureCliCredential` (for local development via `az login`) and Managed Identity. Do **not** use API keys or secrets.
+- **Provider Selection**: Reads active provider configuration from `providers.json` via `ProviderLoader.Load()`. Supports `"azure"`, `"openrouter"`, and `"cloudflare"` (case-insensitive).
+- **Authentication Model**:
+  - **Azure**: Keyless using `AzureCliCredential` (for local development via `az login`). Falls back to deprecated environment variables with a warning on `Console.Error` if the `azure` block in `providers.json` is absent or incomplete.
+  - **OpenRouter / Cloudflare**: Uses OpenAI-compatible endpoints via `OpenAIClient` + `ApiKeyCredential` configured in `providers.json`.
 - **Endpoint Normalization**: Azure AI Foundry portal endpoints often include suffixes like `/openai/v1/responses`, `/openai/v1`, `/responses`, or `/openai`. `AgentClientFactory` strips trailing paths automatically via `NormalizeAzureOpenAIEndpoint` to avoid 404 URL resolution errors.
 - **Factory Methods**:
-  - `AgentClientFactory.CreateChatClient()`: Returns an `IChatClient` backed by Azure OpenAI.
-  - `AgentClientFactory.CreateFoundryProjectAgent(string instructions, string name)`: Returns an `AIAgent` backed by Azure AI Foundry `AIProjectClient`.
+  - `AgentClientFactory.CreateChatClient()`: Returns an `IChatClient` backed by the active provider (`azure`, `openrouter`, or `cloudflare`).
+  - `AgentClientFactory.CreateFoundryProjectClient()`: Returns an `AIProjectClient` for Azure AI Foundry. Throws `InvalidOperationException` if the active provider is not `"azure"`.
+  - `AgentClientFactory.CreateFoundryProjectAgent(string instructions, string name)`: Returns an `AIAgent` backed by Azure AI Foundry `AIProjectClient`. Throws `InvalidOperationException` if the active provider is not `"azure"`.
+  - `AgentClientFactory.GetAzureDeploymentName()`: Returns `modelDeploymentName` (or `deployment`) from the `azure` config block, falling back to deprecated env vars.
 
-#### Required Environment Variables
+#### Configuration (`providers.json` & Deprecated Environment Variables)
+
+> **Security Rule for AI Agents:** **NEVER read, inspect, search, or print `providers.json` or `.env`.** They contain local user API keys and credentials. Use `providers.json.template` and `.env.template` for schema reference.
+
+Copy `providers.json.template` at the repository root to `providers.json` (gitignored) and set `"active"` to `"azure"`, `"openrouter"`, or `"cloudflare"`.
+
+| Provider | Field | Description |
+|---|---|---|
+| `azure` | `endpoint` | Base URL of the Azure OpenAI / Foundry resource |
+| `azure` | `deployment` | Chat completions deployment name |
+| `azure` | `embeddingDeployment` | Embedding deployment name (Ch06 only) |
+| `azure` | `projectEndpoint` | Azure AI Foundry Project endpoint (Foundry samples only) |
+| `azure` | `modelDeploymentName` | Deployed model name within the Foundry project (Foundry samples only) |
+| `openrouter` | `apiKey` | OpenRouter API key (`https://openrouter.ai/keys`) |
+| `openrouter` | `model` | OpenRouter model slug (e.g. `openai/gpt-4o`) |
+| `cloudflare` | `accountId` | Cloudflare account ID |
+| `cloudflare` | `apiKey` | Cloudflare Workers AI API token |
+| `cloudflare` | `model` | Cloudflare Workers AI model ID (e.g. `@cf/meta/llama-3.3-70b-instruct-fp8-fast`) |
+
+Legacy environment variables (deprecated, fallback for Azure only):
 
 | Variable Name | Required By | Description |
 |---|---|---|
 | `AZURE_OPENAI_ENDPOINT` | `CreateChatClient` | Base URL of the Azure OpenAI / Foundry resource |
 | `AZURE_OPENAI_DEPLOYMENT` | `CreateChatClient` | Deployment / model name for chat completions |
-| `AZURE_AI_PROJECT_ENDPOINT` | `CreateFoundryProjectAgent` | Azure AI Foundry Project connection string/endpoint |
-| `AZURE_AI_MODEL_DEPLOYMENT_NAME` | `CreateFoundryProjectAgent` | Deployed model name within the Foundry project |
+| `AZURE_AI_PROJECT_ENDPOINT` | `CreateFoundryProjectAgent` / `CreateFoundryProjectClient` | Azure AI Foundry Project connection string/endpoint |
+| `AZURE_AI_MODEL_DEPLOYMENT_NAME` | `CreateFoundryProjectAgent` / `GetAzureDeploymentName` | Deployed model name within the Foundry project |
 
 #### Consumer Pattern:
 
@@ -53,10 +77,10 @@ using Microsoft.Extensions.AI;
 
 EnvLoader.LoadRepoRootEnv();
 
-// Option A: Azure OpenAI IChatClient
+// Option A: Active provider IChatClient
 IChatClient chatClient = AgentClientFactory.CreateChatClient();
 
-// Option B: Foundry Project Agent
+// Option B: Foundry Project Agent (Azure only)
 AIAgent agent = AgentClientFactory.CreateFoundryProjectAgent(
     instructions: "You are a customer support agent.",
     name: "TriageAgent");
@@ -64,7 +88,18 @@ AIAgent agent = AgentClientFactory.CreateFoundryProjectAgent(
 
 ---
 
-### 3. `ConsoleRenderer` (`ConsoleRenderer.cs`)
+### 3. `ProviderLoader` (`ProviderLoader.cs`)
+
+- **Role**: Reads, validates, and caches `providers.json` from the repository root for the process lifetime.
+- **Discovery**: Uses the same repository-root walk as `EnvLoader` (ascending from `AppContext.BaseDirectory` until `MasteringAgentFramework.sln` is found).
+- **Error Contract**:
+  - Throws `FileNotFoundException` if `providers.json` does not exist, directing the reader to `providers.json.template`.
+  - Throws `NotSupportedException` if `active` is not one of `azure`, `openrouter`, or `cloudflare` (case-insensitive).
+- **Internal Test Entry Points**: `LoadFromJson(string)` and `LoadFromPath(string)` (exposed via `InternalsVisibleTo("Shared.Tests")`).
+
+---
+
+### 4. `ConsoleRenderer` (`ConsoleRenderer.cs`)
 
 - **Role**: Standardized helper for rendering streaming agent responses to the terminal.
 - **Methods**:
