@@ -61,6 +61,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orchestration.WriterCriticW
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orchestration.GroupChat", "src\Orchestration.GroupChat\Orchestration.GroupChat.csproj", "{39119EF9-04F5-4C98-874E-22B1A71D070A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Orchestration.FirstWorkflow", "src\Orchestration.FirstWorkflow\Orchestration.FirstWorkflow.csproj", "{21553A11-3892-4349-82F7-E4593229B792}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -179,6 +181,10 @@ Global
 		{39119EF9-04F5-4C98-874E-22B1A71D070A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{39119EF9-04F5-4C98-874E-22B1A71D070A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{39119EF9-04F5-4C98-874E-22B1A71D070A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{21553A11-3892-4349-82F7-E4593229B792}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{21553A11-3892-4349-82F7-E4593229B792}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{21553A11-3892-4349-82F7-E4593229B792}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{21553A11-3892-4349-82F7-E4593229B792}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -212,6 +218,7 @@ Global
 		{E5578A24-A1C3-4BBB-A23E-3E2BCF3B4905} = {4183801F-C985-49BA-8655-03420AC89AC5}
 		{7562DAFD-2CAD-4CD5-BE47-11476A3D40AD} = {4183801F-C985-49BA-8655-03420AC89AC5}
 		{39119EF9-04F5-4C98-874E-22B1A71D070A} = {4183801F-C985-49BA-8655-03420AC89AC5}
+		{21553A11-3892-4349-82F7-E4593229B792} = {4183801F-C985-49BA-8655-03420AC89AC5}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {C95FCDAB-CBF5-4C00-8E61-C1029D0B5AAE}
